@@ -19,20 +19,20 @@
 // Kode: huruf kecil agar muat pada halaman A5.
 #show raw.where(block: true): set text(size: 7.2pt)
 #show raw.where(block: false): set text(size: 0.88em)
-// Listing mengambang (placement: auto) agar teks berikutnya mengisi halaman dan tidak
-// tersisa ruang kosong besar; ia tidak terpotong dan mendarat di atas atau bawah halaman.
+// Listing dan tangkapan layar berada di antara paragraf (tidak mengambang) agar tidak
+// memotong paragraf; letaknya disetel supaya tidak menyisakan ruang kosong besar.
 #let kode-sumber(caption: "", body) = figure(
-  kind: "kode", supplement: [Kode Sumber], caption: caption, placement: auto,
+  kind: "kode", supplement: [Kode Sumber], caption: caption,
   block(
     fill: luma(248), stroke: 0.5pt + luma(200), radius: 3pt,
     inset: (x: 12pt, y: 10pt), width: 100%, align(left, body),
   ),
 )
 
-// Tangkapan layar mengambang agar tidak meninggalkan ruang kosong pada halaman.
+// Tangkapan layar (inline).
 #let gb(path, caption: "", width: 100%) = figure(
   image(path, width: width),
-  caption: caption, supplement: [Gambar], placement: auto,
+  caption: caption, supplement: [Gambar],
 )
 
 = IMPLEMENTASI SISTEM
@@ -66,6 +66,15 @@ untuk tanggal yang tidak dapat dilayani, sehingga dijaga oleh basis data. @kode-
 menunjukkan pemicu yang berjalan sebelum klaim ditambahkan. Baris tanggal dikunci dengan
 `FOR UPDATE` sebelum klaim dihitung; tanpa kunci itu, dua penyisipan bersamaan sama-sama
 membaca jumlah klaim lama, sama-sama menemukan ruang, dan sama-sama berhasil.
+
+Fungsi ini dideklarasikan `SECURITY DEFINER` dengan alasan nyata: pemicu berjalan dengan hak
+pemanggil, padahal ia menggabungkan tabel `locations` yang tidak dapat dibaca operator, sehingga
+bagi operator kapasitas menjadi kosong dan setiap pencatatan pemesanan luar situs gagal.
+Kesalahan ini baru ditemukan dengan menguji sebagai operator, bukan sebagai superadmin tempat
+layar itu ditulis. Log aktivitas diisi satu pemicu generik `write_audit_log()` yang menyalin
+email pelaku saat kejadian, dan tabel `audit_log` tidak memiliki kebijakan tulis sehingga
+catatan tidak dapat disunting. Pemicu `guard_profile_self_update` dan `guard_last_superadmin`
+mencegah pengguna menaikkan perannya sendiri dan menyisakan nol superadmin aktif.
 
 #kode-sumber(caption: [Pemicu penjaga kapasitas tanggal (diringkas)], ```sql
 create or replace function enforce_slot_capacity()
@@ -101,23 +110,12 @@ end;
 $$;
 ```) <kode-kapasitas>
 
-Fungsi ini dideklarasikan `SECURITY DEFINER` dengan alasan nyata: pemicu berjalan dengan hak
-pemanggil, padahal ia menggabungkan tabel `locations` yang tidak dapat dibaca operator, sehingga
-bagi operator kapasitas menjadi kosong dan setiap pencatatan pemesanan luar situs gagal.
-Kesalahan ini baru ditemukan dengan menguji sebagai operator, bukan sebagai superadmin tempat
-layar itu ditulis. Log aktivitas diisi satu pemicu generik `write_audit_log()` yang menyalin
-email pelaku saat kejadian, dan tabel `audit_log` tidak memiliki kebijakan tulis sehingga
-catatan tidak dapat disunting. Pemicu `guard_profile_self_update` dan `guard_last_superadmin`
-mencegah pengguna menaikkan perannya sendiri dan menyisakan nol superadmin aktif.
-
 == Implementasi Keamanan
 
 RLS diaktifkan dan dipaksakan pada setiap tabel; `FORCE` diperlukan karena pemilik tabel, yaitu
 peran `postgres` yang menjalankan migrasi, melewati RLS biasa. Kebijakan memakai fungsi
 `current_user_role()` yang berstatus `SECURITY DEFINER` agar tidak berulang melalui kebijakan
-`profiles` sendiri (@kode-rls). Pengujian lokal menunjukkan bahwa RLS mempersempit hak `GRANT`
-dan tidak menggantikannya, sehingga migrasi 1 memberikan hak dasar secara luas dan kebijakanlah
-yang menentukan akses sebenarnya.
+`profiles` sendiri (@kode-rls).
 
 #kode-sumber(caption: [Pola RLS: aktifkan, peran pemanggil, dan kebijakan (disederhanakan)], ```sql
 alter table packages enable row level security;
@@ -143,6 +141,10 @@ create policy "admin write" on packages
   with check (is_admin_or_above());
 ```) <kode-rls>
 
+Pengujian lokal menunjukkan bahwa RLS mempersempit hak `GRANT`
+dan tidak menggantikannya, sehingga migrasi 1 memberikan hak dasar secara luas dan kebijakanlah
+yang menentukan akses sebenarnya.
+
 Kalender publik dibaca dari _view_ `public_availability` yang menghitung label status di server
 (`full`, `half`, atau `available`) dan tidak mengirim jumlah pemesanan, kapasitas, atau baris
 klaim ke peramban. Tinjauan keamanan pada 17 September 2026 menemukan celah yang tidak tampak
@@ -151,8 +153,6 @@ sehingga mencabutnya dari `anon` saja tidak efektif. Fungsi `next_order_code()` 
 dipanggil anonim, dan dua panggilan memajukan urutan kode pesanan dari 202 ke 204 sehingga
 orang asing dapat mengetahui jumlah pesanan tahun itu. Migrasi 23 mencabut hak dari `PUBLIC`
 dan menambahkan pemeriksaan yang gagal bila `anon` masih dapat memanggilnya (@kode-revoke).
-Hasil akhirnya, hanya `create_order`, `public_invoice`, dan `voucher_lookup` yang dibuka
-eksplisit bagi pengunjung.
 
 #kode-sumber(caption: [Pencabutan hak EXECUTE publik beserta pemeriksaannya (diringkas)], ```sql
 -- EXECUTE diberikan ke PUBLIC saat fungsi dibuat;
@@ -171,6 +171,9 @@ begin
 end $guard$;
 ```) <kode-revoke>
 
+Hasil akhirnya, hanya `create_order`, `public_invoice`, dan `voucher_lookup` yang dibuka
+eksplisit bagi pengunjung.
+
 Operasi akun seperti membuat dan menghapus baris `auth.users` membutuhkan kunci `service_role`
 yang tidak boleh berada di peramban, sehingga dikerjakan Edge Function `manage-users` dengan
 tujuh tindakan (`invite`, `reset`, `remove`, `reactivate`, `delete_invite`, `rename`, dan
@@ -188,6 +191,12 @@ migrasi dapat diunduh. Berkas `.vercelignore` kini mengecualikan `*.md`, `supaba
 lain, serta `Permissions-Policy` yang hanya mengizinkan kamera bagi halaman sendiri.
 
 == Implementasi Logika Bisnis di Server
+
+Fungsi `create_order(p jsonb)` adalah satu-satunya jalan pembuatan pesanan, baik dari situs
+maupun panel staf, dan dapat dipanggil pengunjung tanpa akun. Parameter `source` menentukan
+mode, dan yang berbeda antara pelanggan (`web`) dan staf (`manual`) hanya izin, bukan logika,
+sehingga harga, kapasitas, dan validasi tidak punya salinan kedua yang dapat menyimpang.
+@kode-create-order menunjukkan bagian intinya.
 
 #kode-sumber(caption: [Bagian inti create_order: harga, nomor WhatsApp, dan voucher (diringkas)], ```sql
 create or replace function create_order(p jsonb)
@@ -225,21 +234,29 @@ begin
   -- ... batas laju, invoice /01, dan hasil
 ```) <kode-create-order>
 
-Fungsi `create_order(p jsonb)` adalah satu-satunya jalan pembuatan pesanan, baik dari situs
-maupun panel staf, dan dapat dipanggil pengunjung tanpa akun. Parameter `source` menentukan
-mode, dan yang berbeda antara pelanggan (`web`) dan staf (`manual`) hanya izin, bukan logika,
-sehingga harga, kapasitas, dan validasi tidak punya salinan kedua yang dapat menyimpang.
-@kode-create-order menunjukkan bagian intinya. Harga dibaca dari katalog dan bukan dari
+Harga dibaca dari katalog dan bukan dari
 permintaan, dan nomor WhatsApp dinormalisasi lalu divalidasi dengan awalan operator seluler
 karena panjang saja bukan validasi. Kuota voucher dipakai dalam transaksi yang sama: klausa
 `WHERE` pada `UPDATE` adalah penjaga atomik, sehingga bila pesanan lain sudah mengambil
 pemakaian terakhir, seluruh pesanan ditolak. Pembatasan laju diletakkan pada fungsi ini karena
 fungsi dapat dipanggil langsung oleh pemegang kunci publik tanpa melewati peramban.
 
-
 Tanggal dinilai pada zona waktu WIB, bukan UTC milik basis data, karena antara tengah malam
 dan pukul 07.00 WIB tanggal UTC masih hari kemarin. Pesanan yang dibuat berstatus
 `awaiting_payment`, berlaku 48 jam, dan langsung menerbitkan invoice `/01`.
+
+Pencatatan pembayaran dibagi dua: `apply_payment` bersifat internal dan `EXECUTE`-nya dicabut
+dari semua peran, sedangkan `record_manual_payment` adalah pintu bagi staf yang memanggil
+`apply_payment` lalu `issue_invoice`. @kode-apply-payment menunjukkan bagian terpentingnya.
+Baris pesanan dikunci lebih dulu, jumlah yang melebihi sisa tagihan ditolak karena tidak ada
+pengembalian, dan baris tanggal dikunci sebelum dibaca sehingga dua pembayaran yang berebut
+tanggal terakhir diputuskan satu per satu. Klaim terkonfirmasi baru dibuat ketika total
+pembayaran mencapai minimum DP.
+
+Pembatalan pembayaran dikerjakan `void_payment`, hanya oleh admin ke atas dengan alasan
+tertulis. Fungsi ini mengunci pesanan lalu pembayaran dengan urutan yang sama agar tidak terjadi
+kebuntuan, melepas klaim tanggal bila sisa pembayaran di bawah minimum DP, menandai BATAL
+invoice yang terbit sesudahnya, lalu menerbitkan invoice koreksi.
 
 #kode-sumber(caption: [Penguncian tanggal pada apply_payment (diringkas)], ```sql
   select * into v_order from orders
@@ -272,20 +289,6 @@ dan pukul 07.00 WIB tanggal UTC masih hari kemarin. Pesanan yang dibuat berstatu
       set status = 'confirmed', expires_at = null;
   end if;
 ```) <kode-apply-payment>
-
-Pencatatan pembayaran dibagi dua: `apply_payment` bersifat internal dan `EXECUTE`-nya dicabut
-dari semua peran, sedangkan `record_manual_payment` adalah pintu bagi staf yang memanggil
-`apply_payment` lalu `issue_invoice`. @kode-apply-payment menunjukkan bagian terpentingnya.
-Baris pesanan dikunci lebih dulu, jumlah yang melebihi sisa tagihan ditolak karena tidak ada
-pengembalian, dan baris tanggal dikunci sebelum dibaca sehingga dua pembayaran yang berebut
-tanggal terakhir diputuskan satu per satu. Klaim terkonfirmasi baru dibuat ketika total
-pembayaran mencapai minimum DP.
-
-
-Pembatalan pembayaran dikerjakan `void_payment`, hanya oleh admin ke atas dengan alasan
-tertulis. Fungsi ini mengunci pesanan lalu pembayaran dengan urutan yang sama agar tidak terjadi
-kebuntuan, melepas klaim tanggal bila sisa pembayaran di bawah minimum DP, menandai BATAL
-invoice yang terbit sesudahnya, lalu menerbitkan invoice koreksi.
 
 Penerbitan invoice dipusatkan pada `issue_invoice`, yang mengunci baris pesanan sehingga nomor
 urut dihitung dengan aman, dengan kendala unik `(order_id, seq)` sebagai pengaman terakhir.
@@ -323,14 +326,16 @@ cadangan tetap dipakai. Skrip `sync-fallbacks.mjs` menulis ulang konstanta dan h
 tercetak pada markup, dan mode `--check` keluar dengan status gagal bila ada selisih.
 
 Bagian _Coba Sesi Photobooth Langsung di Browser_ pada halaman Home memungkinkan pengunjung
-membuat _photostrip_ dengan kamera perangkatnya (@gbr-home-photobox). Alurnya berupa mesin
+membuat _photostrip_ dengan kamera perangkatnya (@gbr-home-photobox).
+
+#gb("../../assets/figures/home-photobox.png", caption: [Pemilihan _frame_ pada pengalaman _photostrip_ interaktif], width: 68%) <gbr-home-photobox>
+
+Alurnya berupa mesin
 keadaan tiga layar: pemilihan _frame_ dari enam pilihan, sesi foto dengan hitung mundur lima
 detik, dan layar akhir untuk mengunduh hasil. Foto dikerjakan seluruhnya di peramban dan tidak
 diunggah ke server. @kode-photostrip menunjukkan intinya: bingkai video dipotong tengah sesuai
 rasio kotak foto (480 × 400) dan dicerminkan agar sama dengan pratinjau, lalu tiga foto
 digambar pada kanvas 500 × 1500 piksel dengan _frame_ PNG berjendela transparan di atasnya.
-
-#gb("../../assets/figures/home-photobox.png", caption: [Pemilihan _frame_ pada pengalaman _photostrip_ interaktif], width: 75%) <gbr-home-photobox>
 
 #kode-sumber(caption: [Penyusunan _photostrip_ pada kanvas (diringkas)], ```js
 const PB_SLOT_W = 480, PB_SLOT_H = 400, PB_SLOT_X = 10;
@@ -362,7 +367,7 @@ digulir. Fotonya berasal dari tabel `media` (paling banyak 15 foto terbit) dan d
 yang telah disetujui orang-orang di dalamnya serta boleh dipakai Photo.Jo sebagai materi merek
 (@gbr-galeri).
 
-#gb("../../assets/figures/galeri-polaroid.png", caption: [Galeri polaroid pada halaman Home], width: 60%) <gbr-galeri>
+#gb("../../assets/figures/galeri-polaroid.png", caption: [Galeri polaroid pada halaman Home], width: 52%) <gbr-galeri>
 
 Halaman Business menampilkan model 3D tiga unit melalui komponen `<model-viewer>` yang memuat
 `.glb` langsung (@gbr-business-3d). Satu elemen dipakai bersama semua unit, dengan atribut
@@ -371,7 +376,7 @@ sekitar 1,6 MB dan letaknya jauh di bawah lipatan layar. Warna `baseColorFactor`
 bersifat linear sedangkan palet berupa heksadesimal sRGB, sehingga nilainya dikonversi lebih
 dahulu (@kode-model-viewer), lalu seluruh material bernama `BoxBody` diubah sekaligus.
 
-#gb("../../assets/figures/business-3d.png", caption: [Pratinjau 3D unit Velvet Booth pada halaman Business], width: 75%) <gbr-business-3d>
+#gb("../../assets/figures/business-3d.png", caption: [Pratinjau 3D unit Velvet Booth pada halaman Business], width: 68%) <gbr-business-3d>
 
 #kode-sumber(caption: [Konversi warna dan penggantian warna bodi (diringkas)], ```js
 // sRGB hex -> rgba linear (baseColorFactor glTF linear)
@@ -396,6 +401,9 @@ function applyColor(hex) {
 
 Halaman Application berisi simulasi aplikasi _photobooth_ yang dibangun ulang penuh dengan
 HTML, CSS, dan JavaScript, bukan tangkapan layar yang diberi tombol (@gbr-app-simulator).
+
+#gb("../../assets/figures/app-simulator.png", caption: [Layar pemilihan frame pada simulator aplikasi _photobooth_], width: 68%) <gbr-app-simulator>
+
 Alurnya berupa mesin keadaan dengan fungsi templat per keadaan, dan pendengar peristiwa
 dipasang sekali pada cangkang layar dengan membaca atribut `data-action`. Panel admin pada
 simulator adalah demo perangkat lunak itu sendiri, sehingga sebelum dibuka ditampilkan formulir
@@ -406,13 +414,15 @@ melindungi demo, bukan rahasia. Pengunjung hanya dapat menambah baris pada `lead
 penghitung `gate_events` tanpa identitas, dan parameter UTM digabungkan ke kolom `context`
 tanpa pelacak, kuki, atau skrip pihak ketiga.
 
-#gb("../../assets/figures/app-simulator.png", caption: [Layar pemilihan frame pada simulator aplikasi _photobooth_], width: 75%) <gbr-app-simulator>
-
 Halaman Service menampilkan empat layanan dalam tab dengan keranjang yang meluncur dari kanan,
 dan add-on dikendalikan aturan yang sama pada panel, jendela, dan server. Jendela pemesanan
 diimplementasikan sebagai modul `order-window.js` yang menyimpan keadaannya pada
 `sessionStorage` setiap berpindah langkah, dan @gbr-jendela-pemesanan menunjukkan empat langkah
-pertamanya pada tampilan ponsel. Modul ini tidak pernah menentukan harga: angka pada layar
+pertamanya pada tampilan ponsel.
+
+#gb("../../assets/figures/jendela-pemesanan.png", caption: [Empat langkah pertama jendela pemesanan pada tampilan ponsel: paket, lokasi, tanggal, dan pembayaran], width: 72%) <gbr-jendela-pemesanan>
+
+Modul ini tidak pernah menentukan harga: angka pada layar
 hanyalah pratinjau, dan satu-satunya penulisan ke server adalah pemanggilan `createOrder`.
 Bila galat menyebut tanggal penuh atau ditutup, pelanggan dikembalikan ke kalender yang segar,
 bukan ke jalan buntu. Semua jalur yang menampilkan atau menyembunyikan jendela melewati satu
@@ -420,17 +430,17 @@ fungsi, `holdPage()`, yang menjadikan latar belakang `inert`, memindahkan fokus 
 menjaga Tab tetap di dalamnya, karena sebelum perbaikan ini pengguna papan ketik mendarat di 14
 perhentian tab pada halaman di belakang yang tidak dapat mereka lihat.
 
-#gb("../../assets/figures/jendela-pemesanan.png", caption: [Empat langkah pertama jendela pemesanan pada tampilan ponsel: paket, lokasi, tanggal, dan pembayaran], width: 80%) <gbr-jendela-pemesanan>
-
 Halaman `invoice.html` menampilkan invoice bergaya siap cetak (@gbr-invoice) melalui
-`?t=<token>` tanpa masuk. Skrip `invoice.js` menampilkan invoice valid terbaru sebagai dokumen
+`?t=<token>` tanpa masuk.
+
+#gb("../../assets/figures/invoice-contoh.png", caption: [Halaman invoice yang dibuka pelanggan melalui tautan pribadi], width: 72%) <gbr-invoice>
+
+Skrip `invoice.js` menampilkan invoice valid terbaru sebagai dokumen
 utama dengan nomor sebelumnya di bawahnya, sehingga pelanggan yang menyimpan tautan setelah
 membayar DP melihat posisinya saat ini, dan status pesanan seperti dibatalkan atau kedaluwarsa
 tampil sebagai spanduk di atas dokumen yang tidak berubah. Fitur kecil lain meliputi kapsul
 pengumuman, data terstruktur dan gambar berbagi 1200 × 630 piksel pada setiap halaman, halaman
 404 minimal, dan mode Tompel berupa kejutan penghormatan kepada kucing penulis.
-
-#gb("../../assets/figures/invoice-contoh.png", caption: [Halaman invoice yang dibuka pelanggan melalui tautan pribadi], width: 80%) <gbr-invoice>
 
 == Implementasi Panel Admin
 
@@ -460,11 +470,11 @@ sengaja berbahasa Inggris dan identik dengan label bilah samping.
       image("../../assets/figures/admin-pesanan.png", width: 100%),
       align(center, text(size: 8.5pt)[(c) Dialog Pesanan Baru])),
   ),
-  kind: image, supplement: [Gambar], placement: auto,
+  kind: image, supplement: [Gambar],
   caption: [Panel admin dengan data contoh: (a) dasbor, (b) layar Calendar, dan (c) dialog pembuatan pesanan],
 ) <gbr-panel-admin>
 
-#allow-table-break[#figure(
+#figure(
   caption: [Layar panel admin dan hubungannya dengan server],
   table(
     columns: (2.8cm, 1fr),
@@ -476,7 +486,7 @@ sengaja berbahasa Inggris dan identik dengan label bilah samping.
     [Announcements, Media, Reviews, FAQ], [Pengumuman berkapsul dengan pratinjau; unggah dengan pemotong gambar, status terbit, dan urutan seret dan lepas. \ _Server:_ Storage `content`, `reorder_rows()`.],
     [Locations, Users, Activity Log], [Kota dan kapasitas, studio, akun staf, dan catatan perubahan. \ _Server:_ `locations`, `manage-users`, `audit_log`.],
   ),
-) <tbl-layar>]
+) <tbl-layar>
 
 Gambar yang diunggah staf dijaga ringan dalam dua lapis: di peramban gambar dipotong menurut
 rasio koleksi (misalnya 1 : 1 untuk galeri polaroid, sisi maksimum 800 piksel), diperkecil,
@@ -506,6 +516,8 @@ kontrak antara model dan situs: Kiosk Slim dan Cabin Booth masing-masing memilik
 `BoxBody` (bodi dan pintu), Velvet Booth satu, dan kode pengganti warna menyaring semuanya tanpa
 percabangan per unit (@gbr-unit-3d).
 
+#gb("../../assets/figures/unit-3d-tiga.png", caption: [Model 3D unit _photobox_ pada pratinjau: (a) Velvet Booth, (b) Cabin Booth, dan (c) Kiosk Slim], width: 75%) <gbr-unit-3d>
+
 #[
   #show table: set text(size: 9pt)
   #figure(
@@ -521,8 +533,6 @@ percabangan per unit (@gbr-unit-3d).
     ),
   ) <tbl-model>
 ]
-
-#gb("../../assets/figures/unit-3d-tiga.png", caption: [Model 3D unit _photobox_ pada pratinjau: (a) Velvet Booth, (b) Cabin Booth, dan (c) Kiosk Slim], width: 82%) <gbr-unit-3d>
 
 == Implementasi Penerapan
 

@@ -148,7 +148,7 @@ bersifat tambahan terhadap pemesanan, dan simulasi aplikasi mengharuskan pengisi
 sehingga pengunjung tercatat sebagai calon pelanggan. Use case panel admin mengikuti hak akses
 pada @tbl-aktor.
 
-#gambar-diagram(diagram-usecase-publik(), caption: [Use case situs publik], placement: none) <gbr-usecase-publik>
+#gambar-diagram(diagram-usecase-publik(), caption: [Use case situs publik]) <gbr-usecase-publik>
 
 == Perancangan Sistem
 
@@ -218,8 +218,6 @@ saat terbit.
 
 #gambar-diagram(diagram-erd-katalog(), caption: [ERD katalog dan ketersediaan]) <gbr-erd-katalog>
 
-#gambar-diagram(diagram-erd-pemesanan(), caption: [ERD pemesanan dan penagihan]) <gbr-erd-pemesanan>
-
 Keputusan perancangan yang menentukan kebenaran sistem adalah sebagai berikut.
 
 + Uang disimpan sebagai bilangan bulat rupiah (`bigint`), dan harga disalin ke butir pesanan
@@ -231,6 +229,8 @@ Keputusan perancangan yang menentukan kebenaran sistem adalah sebagai berikut.
 + Kode pesanan berasal dari _sequence_ (misalnya `PJ-2026-0142`), penghapusan bersifat lunak,
   dan log aktivitas diisi pemicu generik dengan nilai sebelum dan sesudah serta nama pelaku
   saat itu sebagai salinan.
+
+#gambar-diagram(diagram-erd-pemesanan(), caption: [ERD pemesanan dan penagihan], skala: 85%) <gbr-erd-pemesanan>
 
 === Perancangan Keamanan
 
@@ -261,8 +261,6 @@ otomatis dengan Midtrans QRIS telah dikaji tetapi ditunda atas keputusan pemilik
 manajemen. Jendela pemesanan tampil sebagai dialog di atas halaman Service dengan enam
 langkah (@gbr-alur-pemesanan).
 
-#gambar-diagram(diagram-alur-pemesanan(), caption: [Alur pemesanan oleh pelanggan]) <gbr-alur-pemesanan>
-
 + Paket dan add-on, dengan add-on yang tidak diizinkan paket ditampilkan redup.
 + Lokasi; kota di luar jangkauan keluar menuju konsultasi WhatsApp.
 + Tanggal pada kalender berwarna (putih tersedia, kuning _Hampir penuh_, merah penuh atau
@@ -276,10 +274,18 @@ pelanggan lalu menghitung seluruh harga dari basis data, sehingga harga pada jen
 pratinjau. Server juga menolak tanggal penuh, kota yang tidak dilayani, dan paket yang hanya
 boleh dipesan lewat WhatsApp walaupun peramban yang dimodifikasi mengirimnya.
 
+#gambar-diagram(diagram-alur-pemesanan(), caption: [Alur pemesanan oleh pelanggan]) <gbr-alur-pemesanan>
+
 === Aturan Pembayaran dan Status Pesanan
 
 Aturan pembayaran ditetapkan pemilik Photo.Jo dan dituliskan sebelum pelanggan memesan
 (@tbl-aturan-bayar).
+
+Pesanan yang belum dibayar sengaja tidak menahan tanggal. Dua pelanggan dapat memesan tanggal
+terakhir yang sama, dan yang pembayarannya dicatat lebih dulu memperoleh tanggal itu,
+sedangkan pencatatan lainnya ditolak server agar tidak ada uang diterima untuk tanggal yang
+tidak dapat dilayani. Pelanggan korporat yang melunasi berminggu-minggu kemudian dilayani
+melalui penguncian tanggal tanpa DP oleh admin dengan alasan tercatat.
 
 #figure(
   caption: [Aturan pembayaran dan penguncian tanggal],
@@ -294,12 +300,6 @@ Aturan pembayaran ditetapkan pemilik Photo.Jo dan dituliskan sebelum pelanggan m
     [5.], [Pesanan belum dibayar berlaku 48 jam.], [Staf dapat memperpanjang atau mengaktifkan kembali.],
   ),
 ) <tbl-aturan-bayar>
-
-Pesanan yang belum dibayar sengaja tidak menahan tanggal. Dua pelanggan dapat memesan tanggal
-terakhir yang sama, dan yang pembayarannya dicatat lebih dulu memperoleh tanggal itu,
-sedangkan pencatatan lainnya ditolak server agar tidak ada uang diterima untuk tanggal yang
-tidak dapat dilayani. Pelanggan korporat yang melunasi berminggu-minggu kemudian dilayani
-melalui penguncian tanggal tanpa DP oleh admin dengan alasan tercatat.
 
 Siklus hidup pesanan digambarkan pada @gbr-status-pesanan. Pesanan lahir _Menunggu Bayar_ dan
 menjadi _Kedaluwarsa_ setelah 48 jam tanpa pembayaran. Staf dapat mengaktifkannya kembali
@@ -379,13 +379,7 @@ warnanya, sedangkan rincian seperti layar, lensa, dan tirai memakai tekstur gamb
 === Rancangan Penerapan
 
 Sistem dirancang berjalan pada tiga lingkungan (@tbl-lingkungan), dan klien memilih
-lingkungan otomatis dari nama host halaman. Domain `photojo.id` sebelumnya dipakai aplikasi
-_photobooth_ lama yang tidak boleh terganggu, sehingga situs baru ditempatkan pada subdomain
-`www`, domain induk tetap melayani aplikasi lama, dan panel admin berada pada subdomain
-`dashboard`. DNS dipusatkan pada Hostinger. Biaya berulang produksi dirancang tetap dan dapat
-diperkirakan (@tbl-biaya, kurs sekitar Rp 16.500 per dolar Amerika Serikat). Saat laporan ini
-ditulis situs masih memakai paket Hobby dan Free, dan jenis penerapan akhir ditentukan
-manajemen Photo.Jo.
+lingkungan otomatis dari nama host halaman.
 
 #figure(
   caption: [Lingkungan pengembangan dan produksi],
@@ -398,6 +392,14 @@ manajemen Photo.Jo.
     [Produksi (rancangan)], [Vercel pada nama domain `www` dan `dashboard`.], [Proyek Supabase paket Pro.], [Lihat @tbl-biaya],
   ),
 ) <tbl-lingkungan>
+
+Domain `photojo.id` sebelumnya dipakai aplikasi
+_photobooth_ lama yang tidak boleh terganggu, sehingga situs baru ditempatkan pada subdomain
+`www`, domain induk tetap melayani aplikasi lama, dan panel admin berada pada subdomain
+`dashboard`. DNS dipusatkan pada Hostinger. Biaya berulang produksi dirancang tetap dan dapat
+diperkirakan (@tbl-biaya, kurs sekitar Rp 16.500 per dolar Amerika Serikat). Saat laporan ini
+ditulis situs masih memakai paket Hobby dan Free, dan jenis penerapan akhir ditentukan
+manajemen Photo.Jo.
 
 #figure(
   caption: [Perkiraan biaya berulang produksi per bulan],

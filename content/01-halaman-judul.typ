@@ -9,6 +9,6 @@
 
 #let halaman-judul(data) = {
   align(left, _logo())
-  v(1.1cm)
+  v(0.5cm)
   isi-sampul(data, warna-teks: black)
 }

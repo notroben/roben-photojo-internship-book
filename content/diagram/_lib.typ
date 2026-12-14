@@ -19,15 +19,16 @@
 #let putus = (dash: "dashed", paint: black, thickness: 0.6pt)
 
 // Kecilkan diagram agar muat dalam lebar kolom (tidak pernah membesarkan).
-#let muat(body) = layout(size => {
+#let muat(body, faktor: 100%) = layout(size => {
   let m = measure(body)
   let k = if m.width > size.width { size.width / m.width * 100% } else { 100% }
+  if faktor < k { k = faktor }
   align(center, scale(k, reflow: true, body))
 })
 
 // Pembungkus gambar: ikut Daftar Gambar dan penomoran per bab milik template.
-#let gambar-diagram(body, caption: "", placement: auto) = figure(
-  muat({
+#let gambar-diagram(body, caption: "", placement: none, skala: 100%) = figure(
+  muat(faktor: skala, {
     // Template memakai teks rata kiri-kanan; di dalam diagram itu merusak spasi kata.
     set par(justify: false, leading: 0.55em, spacing: 0pt)
     set text(size: ukuran)

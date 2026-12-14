@@ -59,14 +59,9 @@ rekayasa produk berkualitas tinggi dan berkelanjutan @jokeen-id.
 Photo.Jo adalah merek di bawah PT Jokeen Solusi Teknologi di bidang fotografi dan _photobox_.
 Invoice Photo.Jo mencantumkan PT Jokeen Solusi Teknologi sebagai badan usaha dan Photo.Jo
 sebagai nama dagang. Unit _photobox_ yang disewakan maupun dijual dirancang dan dibuat oleh
-para _engineer_ Photo.Jo, secara internal maupun melalui pihak ketiga. Posisi dan logo
-Photo.Jo ditunjukkan pada @gbr-posisi-photojo dan @gbr-logo. Pada halaman berandanya,
+para _engineer_ Photo.Jo, secara internal maupun melalui pihak ketiga. Logo dan posisi
+Photo.Jo ditunjukkan pada @gbr-logo dan @gbr-posisi-photojo. Pada halaman berandanya,
 Photo.Jo menyebut telah melayani lebih dari 1.000 acara dengan peringkat rata-rata 4,9.
-
-#gambar-diagram(
-  diagram-posisi-photojo(),
-  caption: [Posisi Photo.Jo dan lini produknya di bawah PT Jokeen Solusi Teknologi],
-) <gbr-posisi-photojo>
 
 #figure(
   grid(
@@ -76,9 +71,14 @@ Photo.Jo menyebut telah melayani lebih dari 1.000 acara dengan peringkat rata-ra
   ),
   kind: image,
   supplement: [Gambar],
-  placement: auto,
   caption: [Logo PT Jokeen Solusi Teknologi (kiri) dan Photo.Jo (kanan)],
 ) <gbr-logo>
+
+#gambar-diagram(
+  diagram-posisi-photojo(),
+  caption: [Posisi Photo.Jo dan lini produknya di bawah PT Jokeen Solusi Teknologi],
+) <gbr-posisi-photojo>
+
 
 === Pemangku Kepentingan dan Peran Penulis
 

@@ -25,11 +25,11 @@ mahasiswa:
 
 pembimbing-departemen:
   nama: "Bintang Nuralamsyah S.Kom, M.Kom."
-  nip: "[XXXXXXXXXXXXXXX]"
+  nip: "1999202311029"
 
 pembimbing-lapangan:
   nama: "Ahmad Maulana Fahril"
-  nip: "[XXXXXXXXXXXXXXX]"
+  nip: "-"
 
 # Tempat pelaksanaan KERJA PRAKTIK
 instansi:
@@ -51,4 +51,4 @@ institusi:
 tahun: "2026"
 
 # Tanggal penandatanganan (Lembar Pengesahan & Kata Pengantar)
-tanggal-laporan: "6 Oktober 2026"
+tanggal-laporan: "20 Oktober 2026"
