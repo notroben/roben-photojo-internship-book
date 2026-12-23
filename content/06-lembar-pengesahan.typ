@@ -12,7 +12,7 @@
   align(center)[
     #text(size: 12pt, weight: "bold")[#data.tipe]
     #v(0.5cm)
-    #text(size: 12pt, weight: "bold")[#data.judul]
+    #text(size: 12pt, weight: "bold")[#tampil-judul(data.judul)]
     #v(0.9cm)
     Oleh:
     #v(0.3cm)

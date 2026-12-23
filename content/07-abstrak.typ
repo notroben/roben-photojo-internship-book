@@ -37,7 +37,7 @@
 
   set par(first-line-indent: 0pt, justify: false)
 
-  align(center, text(size: 12pt, weight: "bold")[#data.judul])
+  align(center, text(size: 12pt, weight: "bold")[#tampil-judul(data.judul)])
   v(0.7cm)
 
   entry-fields(
@@ -48,7 +48,9 @@
       ([Pembimbing Departemen], [#data.pembimbing-departemen.nama]),
       ([Pembimbing Lapangan], [#data.pembimbing-lapangan.nama]),
     ),
-    col-widths: (4cm, 0.3cm, 1fr),
+    col-widths: (4.45cm, 0.25cm, 1fr),
+    // Sama dengan leading paragraf, supaya nama yang turun baris tetap rata jaraknya.
+    row-gutter: 0.65em,
   )
 
   v(0.8cm)

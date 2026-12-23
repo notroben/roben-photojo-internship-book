@@ -20,7 +20,7 @@
   #v(0.5cm)
 
   // Judul laporan
-  #text(size: 12pt, weight: "bold")[#data.judul]
+  #text(size: 12pt, weight: "bold")[#tampil-judul(data.judul)]
   #v(0.7cm)
 
   // Tempat & waktu pelaksanaan

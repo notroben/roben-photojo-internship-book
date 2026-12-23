@@ -12,7 +12,7 @@
   [
     Puji syukur penulis panjatkan kepada Tuhan Yang Maha Esa atas karunia-Nya sehingga
     penulis dapat menyelesaikan Laporan Kerja Praktik yang berjudul:
-    "#data.judul".
+    "#tampil-judul(data.judul)".
 
     Penulis menyadari masih banyak kekurangan pada laporan ini dan berharap laporan ini
     bermanfaat bagi pembaca.
@@ -22,7 +22,7 @@
 
   set par(first-line-indent: 0pt)
   enum(
-    [Bapak #data.pembimbing-departemen.nama selaku dosen pembimbing departemen.],
+    [Ibu #data.pembimbing-departemen.nama selaku dosen pembimbing departemen.],
     [Bapak #data.pembimbing-lapangan.nama selaku pembimbing lapangan selama
       kerja praktik berlangsung.],
     [Ayu Auliya Rahmah selaku pemilik Photo.Jo atas kesempatan dan peninjauan hasil.],
