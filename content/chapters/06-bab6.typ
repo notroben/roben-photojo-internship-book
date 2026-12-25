@@ -97,20 +97,35 @@ _view_ publik yang ternyata dapat ditulis anonim, dan hak `EXECUTE` bawaan `PUBL
 tersentuh oleh pencabutan dari `anon`. Keduanya baru ditemukan setelah pengujian diperluas dari
 membaca menjadi menulis dan dari membaca migrasi menjadi membaca katalog basis data.
 
+Tingkat keparahan temuan keamanan ditentukan dari siapa yang dapat memanfaatkan celah dan apa
+dampaknya, dengan kriteria berikut:
+
+- *Tinggi.* Siapa pun tanpa akun dapat mengubah atau menghapus data, atau membuka berkas
+  internal sistem.
+- *Sedang.* Integritas data sistem dapat terganggu, tetapi pelakunya harus memiliki akun staf,
+  atau dampaknya terbatas (misalnya pada penomoran) tanpa membuka data pelanggan.
+- *Rendah.* Hanya data baru yang dikirim pelaku sendiri yang terpengaruh, tanpa membuka atau
+  mengubah data lain.
+
+Temuan fungsional, yaitu perilaku yang menyimpang dari rancangan tetapi tidak terbukti membuka
+akses data, tidak diberi tingkat keparahan.
+
 #allow-table-break[#figure(
   caption: [Temuan pengujian dan perbaikannya],
   table(
-    columns: (0.8cm, 1fr, 1.7cm, 1fr),
+    columns: (0.8cm, 1fr, 2cm, 1fr),
     align: (center, left, left, left),
-    table.header([*No*], [*Temuan*], [*Tingkat*], [*Perbaikan*]),
-    [1.], [_View_ publik dapat diubah dan dihapus anonim, sehingga satu permintaan dapat menghapus kalender sebuah kota.], [Tinggi], [Hak tulis dicabut dari _view_ dan migrasi diberi pemeriksaan (migrasi 7).],
+    table.header([*No*], [*Temuan*], [*Tingkat keparahan*], [*Perbaikan*]),
+    table.cell(colspan: 4)[_Temuan keamanan_],
+    [1.],[_View_ publik dapat diubah dan dihapus anonim, sehingga satu permintaan dapat menghapus kalender sebuah kota.], [Tinggi], [Hak tulis dicabut dari _view_ dan migrasi diberi pemeriksaan (migrasi 7).],
     [2.], [Pada penerapan Vercel, berkas rancangan dan migrasi dapat diunduh siapa pun.], [Tinggi], [`.vercelignore` dan header keamanan.],
     [3.], [Admin dapat menulis `orders` dan `payments` langsung tanpa melewati aturan bisnis.], [Sedang], [Kebijakan tulis dihapus (migrasi 19).],
     [4.], [`EXECUTE` bawaan `PUBLIC` membuat `next_order_code()` dapat dipanggil anonim.], [Sedang], [Hak dicabut dari `PUBLIC` disertai pemeriksaan (migrasi 23).],
     [5.], [_Lead_ dapat tiba dengan status sudah dihubungi sehingga tidak muncul sebagai baru.], [Rendah], [Kebijakan sisip diperketat (migrasi 24).],
-    [6.], [Pemicu kapasitas gagal bagi operator sehingga pencatatan pemesanan luar situs ditolak.], [Fungsional], [Fungsi berstatus `SECURITY DEFINER`.],
-    [7.], [Penyisipan _lead_ gagal karena klien meminta baris dikembalikan, padahal anonim tidak boleh membaca.], [Fungsional], [Permintaan pengembalian baris dihapus dari klien.],
-    [8.], [Pendaftaran mandiri pada Auth ternyata masih menyala saat diperiksa pada 30 September.], [Fungsional], [Dimatikan dan diverifikasi.],
+    table.cell(colspan: 4)[_Temuan fungsional_],
+    [6.], [Pemicu kapasitas gagal bagi operator sehingga pencatatan pemesanan luar situs ditolak.], [--], [Fungsi berstatus `SECURITY DEFINER`.],
+    [7.], [Penyisipan _lead_ gagal karena klien meminta baris dikembalikan, padahal anonim tidak boleh membaca.], [--], [Permintaan pengembalian baris dihapus dari klien.],
+    [8.], [Pendaftaran mandiri pada Auth ternyata masih menyala saat diperiksa pada 30 September.], [--], [Dimatikan dan diverifikasi.],
   ),
 ) <tbl-temuan>]
 

@@ -6,7 +6,7 @@
 #import "../../template/lib.typ": *
 #import "../diagram/_lib.typ": gambar-diagram
 #import "../diagram/arsitektur.typ": diagram-arsitektur
-#import "../diagram/usecase.typ": diagram-usecase-publik
+#import "../diagram/usecase.typ": diagram-usecase-publik, diagram-usecase-staf
 #import "../diagram/erd.typ": diagram-erd-katalog, diagram-erd-pemesanan
 #import "../diagram/alur.typ": diagram-alur-pemesanan, diagram-status-pesanan
 
@@ -97,9 +97,9 @@ pemilik dan pembimbing lapangan.
     [KF-07], [Mengelola kalender dan pesanan: menutup tanggal, mencatat booking luar situs, memindahkan jadwal, membuat, memperpanjang, dan membatalkan pesanan.], [Semua staf],
     [KF-08], [Mencatat pembayaran beserta bukti, menerbitkan invoice berikutnya, dan mengirim pengingat WhatsApp.], [Semua staf],
     [KF-09], [Membatalkan pembayaran salah catat, mengunci tanggal tanpa DP, dan menetapkan tenggat khusus.], [Admin ke atas],
-    [KF-10], [Mengelola harga, promosi, voucher, pengumuman, dan konten (galeri, ulasan, FAQ, studio).], [Admin ke atas],
+    [KF-10], [Mengelola harga, promosi, voucher, pengumuman, dan konten (galeri, ulasan, FAQ).], [Admin ke atas],
     [KF-11], [Mengelola _leads_ dan membaca log aktivitas.], [Admin ke atas],
-    [KF-12], [Mengelola lokasi beserta kapasitas dan akun pengguna.], [Superadmin],
+    [KF-12], [Mengelola lokasi beserta kapasitas, studio, dan akun pengguna.], [Superadmin],
   ),
 ) <tbl-kf>]
 
@@ -143,12 +143,18 @@ superadmin sehingga dapat mengelola akun staf tanpa pengembang.
 
 === Use Case
 
-@gbr-usecase-publik menunjukkan use case situs publik. Pemakaian voucher dan daftar tunggu
-bersifat tambahan terhadap pemesanan, dan simulasi aplikasi mengharuskan pengisian kontak
-sehingga pengunjung tercatat sebagai calon pelanggan. Use case panel admin mengikuti hak akses
-pada @tbl-aktor.
+@gbr-usecase-publik menunjukkan use case situs publik dengan satu aktor tanpa akun. Pemakaian
+voucher dan daftar tunggu bersifat tambahan terhadap pemesanan, dan simulasi aplikasi
+mengharuskan pengisian kontak sehingga pengunjung tercatat sebagai calon pelanggan.
 
 #gambar-diagram(diagram-usecase-publik(), caption: [Use case situs publik]) <gbr-usecase-publik>
+
+@gbr-usecase-staf menunjukkan use case panel admin dengan tiga aktor staf. Admin mewarisi use
+case Operator, dan Superadmin mewarisi use case Admin. Pembatalan pembayaran dan penguncian
+tanggal tanpa DP memperluas pengelolaan pesanan dan pembayaran, tetapi hanya tersedia bagi
+Admin ke atas.
+
+#gambar-diagram(diagram-usecase-staf(), caption: [Use case panel admin]) <gbr-usecase-staf>
 
 == Perancangan Sistem
 
@@ -218,6 +224,14 @@ saat terbit.
 
 #gambar-diagram(diagram-erd-katalog(), caption: [ERD katalog dan ketersediaan]) <gbr-erd-katalog>
 
+Tabel `promotions` dan `vouchers` tampak berdiri sendiri pada @gbr-erd-katalog karena tabel
+yang merujuknya berada di luar diagram tersebut. Tabel `orders` merujuk keduanya melalui kolom
+`promotion_id` dan `voucher_id` (@gbr-erd-pemesanan), dan tabel `announcements` memiliki kolom
+serupa agar pengumuman dapat mengikuti satu promosi atau voucher. Layanan atau paket yang
+mendapat potongan dicatat pada kolom `applies_to` (JSON), bukan sebagai kunci tamu.
+
+#gambar-diagram(diagram-erd-pemesanan(), caption: [ERD pemesanan dan penagihan], skala: 85%) <gbr-erd-pemesanan>
+
 Keputusan perancangan yang menentukan kebenaran sistem adalah sebagai berikut.
 
 + Uang disimpan sebagai bilangan bulat rupiah (`bigint`), dan harga disalin ke butir pesanan
@@ -229,8 +243,6 @@ Keputusan perancangan yang menentukan kebenaran sistem adalah sebagai berikut.
 + Kode pesanan berasal dari _sequence_ (misalnya `PJ-2026-0142`), penghapusan bersifat lunak,
   dan log aktivitas diisi pemicu generik dengan nilai sebelum dan sesudah serta nama pelaku
   saat itu sebagai salinan.
-
-#gambar-diagram(diagram-erd-pemesanan(), caption: [ERD pemesanan dan penagihan], skala: 85%) <gbr-erd-pemesanan>
 
 === Perancangan Keamanan
 
@@ -269,23 +281,17 @@ langkah (@gbr-alur-pemesanan).
 + Kontak berupa nama dan nomor WhatsApp, dengan alamat penagihan opsional.
 + Selesai: server membuat pesanan, lalu jendela menampilkan kode pesanan dan tautan invoice.
 
+#gambar-diagram(diagram-alur-pemesanan(), caption: [Alur pemesanan oleh pelanggan]) <gbr-alur-pemesanan>
+
 Fungsi `create_order` hanya menerima pilihan
 pelanggan lalu menghitung seluruh harga dari basis data, sehingga harga pada jendela hanyalah
 pratinjau. Server juga menolak tanggal penuh, kota yang tidak dilayani, dan paket yang hanya
 boleh dipesan lewat WhatsApp walaupun peramban yang dimodifikasi mengirimnya.
 
-#gambar-diagram(diagram-alur-pemesanan(), caption: [Alur pemesanan oleh pelanggan]) <gbr-alur-pemesanan>
-
 === Aturan Pembayaran dan Status Pesanan
 
 Aturan pembayaran ditetapkan pemilik Photo.Jo dan dituliskan sebelum pelanggan memesan
 (@tbl-aturan-bayar).
-
-Pesanan yang belum dibayar sengaja tidak menahan tanggal. Dua pelanggan dapat memesan tanggal
-terakhir yang sama, dan yang pembayarannya dicatat lebih dulu memperoleh tanggal itu,
-sedangkan pencatatan lainnya ditolak server agar tidak ada uang diterima untuk tanggal yang
-tidak dapat dilayani. Pelanggan korporat yang melunasi berminggu-minggu kemudian dilayani
-melalui penguncian tanggal tanpa DP oleh admin dengan alasan tercatat.
 
 #figure(
   caption: [Aturan pembayaran dan penguncian tanggal],
@@ -300,6 +306,12 @@ melalui penguncian tanggal tanpa DP oleh admin dengan alasan tercatat.
     [5.], [Pesanan belum dibayar berlaku 48 jam.], [Staf dapat memperpanjang atau mengaktifkan kembali.],
   ),
 ) <tbl-aturan-bayar>
+
+Pesanan yang belum dibayar sengaja tidak menahan tanggal. Dua pelanggan dapat memesan tanggal
+terakhir yang sama, dan yang pembayarannya dicatat lebih dulu memperoleh tanggal itu,
+sedangkan pencatatan lainnya ditolak server agar tidak ada uang diterima untuk tanggal yang
+tidak dapat dilayani. Pelanggan korporat yang melunasi berminggu-minggu kemudian dilayani
+melalui penguncian tanggal tanpa DP oleh admin dengan alasan tercatat.
 
 Siklus hidup pesanan digambarkan pada @gbr-status-pesanan. Pesanan lahir _Menunggu Bayar_ dan
 menjadi _Kedaluwarsa_ setelah 48 jam tanpa pembayaran. Staf dapat mengaktifkannya kembali
@@ -332,6 +344,15 @@ seluruhnya berbahasa Indonesia. Situs publik bersifat berhalaman jamak sehingga 
 produk memiliki alamat sendiri yang dapat dibagikan dan diindeks mesin pencari. Token CSS yang
 sama dipakai pada seluruh halaman, termasuk panel admin (@tbl-desain).
 
+Pola interaksi berlaku di seluruh situs: dua titik patah responsif (1023 dan 767 piksel),
+animasi yang dikurangi bagi pengguna yang meminta pengurangan gerak, tautan lompat ke konten,
+dialog pemesanan yang menahan fokus papan ketik, dan kontrol formulir berukuran huruf minimal
+16 piksel pada layar sentuh. Panel admin memakai token yang sama dengan bilah samping gelap,
+menu yang dikelompokkan menurut tujuan, layar yang tidak boleh diakses suatu peran
+disembunyikan, perubahan harga disimpan sekaligus dengan konfirmasi bila berubah lebih dari 25
+persen, dan dapat dipakai pada layar ponsel karena operator mengonfirmasi pembayaran pada hari
+acara.
+
 #figure(
   caption: [Sistem desain],
   table(
@@ -343,15 +364,6 @@ sama dipakai pada seluruh halaman, termasuk panel admin (@tbl-desain).
     [Bentuk], [Kartu berjari-jari 24 piksel, tombol berbentuk pil, dan lebar isi maksimum 1100 piksel.],
   ),
 ) <tbl-desain>
-
-Pola interaksi berlaku di seluruh situs: dua titik patah responsif (1023 dan 767 piksel),
-animasi yang dikurangi bagi pengguna yang meminta pengurangan gerak, tautan lompat ke konten,
-dialog pemesanan yang menahan fokus papan ketik, dan kontrol formulir berukuran huruf minimal
-16 piksel pada layar sentuh. Panel admin memakai token yang sama dengan bilah samping gelap,
-menu yang dikelompokkan menurut tujuan, layar yang tidak boleh diakses suatu peran
-disembunyikan, perubahan harga disimpan sekaligus dengan konfirmasi bila berubah lebih dari 25
-persen, dan dapat dipakai pada layar ponsel karena operator mengonfirmasi pembayaran pada hari
-acara.
 
 === Perancangan Model 3D
 
@@ -381,6 +393,14 @@ warnanya, sedangkan rincian seperti layar, lensa, dan tirai memakai tekstur gamb
 Sistem dirancang berjalan pada tiga lingkungan (@tbl-lingkungan), dan klien memilih
 lingkungan otomatis dari nama host halaman.
 
+Domain `photojo.id` sebelumnya dipakai aplikasi
+_photobooth_ lama yang tidak boleh terganggu, sehingga situs baru ditempatkan pada subdomain
+`www`, domain induk tetap melayani aplikasi lama, dan panel admin berada pada subdomain
+`dashboard`. DNS dipusatkan pada Hostinger. Biaya berulang produksi dirancang tetap dan dapat
+diperkirakan (@tbl-biaya, kurs sekitar Rp 16.500 per dolar Amerika Serikat). Saat laporan ini
+ditulis situs masih memakai paket Hobby dan Free, dan jenis penerapan akhir ditentukan
+manajemen Photo.Jo.
+
 #figure(
   caption: [Lingkungan pengembangan dan produksi],
   table(
@@ -392,14 +412,6 @@ lingkungan otomatis dari nama host halaman.
     [Produksi (rancangan)], [Vercel pada nama domain `www` dan `dashboard`.], [Proyek Supabase paket Pro.], [Lihat @tbl-biaya],
   ),
 ) <tbl-lingkungan>
-
-Domain `photojo.id` sebelumnya dipakai aplikasi
-_photobooth_ lama yang tidak boleh terganggu, sehingga situs baru ditempatkan pada subdomain
-`www`, domain induk tetap melayani aplikasi lama, dan panel admin berada pada subdomain
-`dashboard`. DNS dipusatkan pada Hostinger. Biaya berulang produksi dirancang tetap dan dapat
-diperkirakan (@tbl-biaya, kurs sekitar Rp 16.500 per dolar Amerika Serikat). Saat laporan ini
-ditulis situs masih memakai paket Hobby dan Free, dan jenis penerapan akhir ditentukan
-manajemen Photo.Jo.
 
 #figure(
   caption: [Perkiraan biaya berulang produksi per bulan],

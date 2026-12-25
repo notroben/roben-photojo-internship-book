@@ -21,3 +21,7 @@ desktop.ini
 !.vscode/extensions.json
 *.swp
 *.swo
+
+# Local files
+docs-local/
+
