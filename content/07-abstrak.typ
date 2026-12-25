@@ -35,10 +35,12 @@
     heading(level: 1, outlined: true, numbering: none)[ABSTRAK]
   }
 
-  set par(first-line-indent: 0pt, justify: false)
+  // Huruf 11pt (sama seperti tabel) dan spasi agak rapat supaya muat satu halaman.
+  set text(size: 11pt)
+  set par(first-line-indent: 0pt, justify: false, leading: 0.55em, spacing: 0.55em)
 
   align(center, text(size: 12pt, weight: "bold")[#tampil-judul(data.judul)])
-  v(0.7cm)
+  v(0.35cm)
 
   entry-fields(
     (
@@ -50,17 +52,17 @@
     ),
     col-widths: (4.45cm, 0.25cm, 1fr),
     // Sama dengan leading paragraf, supaya nama yang turun baris tetap rata jaraknya.
-    row-gutter: 0.65em,
+    row-gutter: 0.55em,
   )
 
-  v(0.8cm)
+  v(0.45cm)
   align(center, text(size: 12pt, weight: "bold")[ABSTRAK])
-  v(0.5cm)
+  v(0.3cm)
 
   set par(justify: true, first-line-indent: 1.25cm)
   isi-abstrak
 
-  v(0.6cm)
+  v(0.3cm)
   set par(first-line-indent: 0pt, justify: false)
   text(weight: "bold", style: "italic")[Kata Kunci: #kata-kunci.join(", ")]
 }
